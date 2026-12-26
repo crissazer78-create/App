@@ -1,7 +1,7 @@
 {
  "name": "Touchline",
  "short_name": "Touchline",
- "description": "Football manager career game that works without a connection.",
+ "description": "Football career game, as a player or a manager, that works without a connection.",
  "id": "./",
  "start_url": "./",
  "scope": "./",
