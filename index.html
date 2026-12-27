@@ -7017,13 +7017,16 @@ function stkOut(j){ const s=THM, C=THMC, i=ARC.inp, dx=s.fx-j.ox, dy=s.fy-j.oy, 
 { const _k=keysToInp; keysToInp=function(){ stkFlush(); _k(); }; }
 
 /* ---------- handlers ---------- */
+/* is this the only finger on the glass? Counted here: WebKit on the iPhone hands over the fingers in no fixed order, so there isPrimary can be true for a second one */
+const tchFirst=e=>e.pointerType==='touch'?TG.ids.size<=1:e.isPrimary;
+const stkZone=(x,w,h)=>{ const wd=w>h?.46:.6; return hudP('hLeft')?x>=w*(1-wd):x<=w*wd; };
 arcDown=function(e){ if(!ARC.A||ARC.watch) return; const t=e.target; if(t.closest('.arcPanel')||t.closest('[data-a]')) return;
   const el=$('#arc'), r=el.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, s=THM, now=performance.now(); s.l=r.left; s.tp=r.top; s.w=r.width; s.h=r.height;
   /* the first finger on the glass while the stick still thinks it is held: its release never reached the page */
-  if(e.isPrimary&&ARC.joy) stkEnd(); if(e.isPrimary&&e.pointerType==='touch') for(const id in ARC.btn){ const k=ARC.btn[id]; delete ARC.btn[id]; ctlUp(k,true); }
+  const first=tchFirst(e); if(first&&ARC.joy) stkEnd(); if(first&&e.pointerType==='touch') for(const id in ARC.btn){ const k=ARC.btn[id]; delete ARC.btn[id]; ctlUp(k,true); }
   let b=document.body.classList.contains('pad')?t.closest('.ab'):ctlNear(x,y,0)||t.closest('.ab')||ctlNear(x,y,16);
   if(b){ e.preventDefault(); if(b.classList.contains('off')) return; const k=b.dataset.k; ARC.btn[e.pointerId]=k; try{ el.setPointerCapture(e.pointerId); }catch(_){} stkFlush(); ctlDown(k,x,y); return; }
-  if(y<58) return; e.preventDefault(); const wd=r.width>r.height?.46:.6, left=(hudP('hLeft')?x>=r.width*(1-wd):x<=r.width*wd)&&!ARC.joy; try{ el.setPointerCapture(e.pointerId); }catch(_){}
+  if(y<58) return; e.preventDefault(); const left=stkZone(x,r.width,r.height)&&!ARC.joy; try{ el.setPointerCapture(e.pointerId); }catch(_){}
   if(left){ stkStart(e.pointerId,x,y,e.timeStamp||now); joyDraw(x,y,0,0); return; }
   ARC.g[e.pointerId]={x,y,t:now,m:0,joy:false,dv:0}; ARC.press={id:e.pointerId,x,y,t:now,m:arcMate(x,y)}; };
 function arcRaw(e){ if(ARC.joy&&e.pointerId===ARC.joy.id&&e.pointerId===THM.id) stkPut(e); }
@@ -7038,7 +7041,7 @@ function ctlDrop(k){ const i=ARC.inp, A=ARC.A; ctlUp(k,true); if(k==='d'||!A||AR
 function stkEnd(){ const i=ARC.inp; THM.id=-1; if(!ARC.joy) return; ARC.joy=null; i.mx=i.my=0; i.sp=0; const j=$('#aJoy'); if(j) j.hidden=true; }
 { const _u=arcUpP; arcUpP=function(e){ const id=e.pointerId, s=THM; if(id===s.id){ const live=ARC.joy&&ARC.joy.id===id; if(live) stkEnd(); else s.id=-1;
       /* a short tap on a team-mate under the left thumb is still a pass to him */
-      if(live&&e.type==='pointerup'&&s.far<10&&performance.now()-s.t0<220&&ARC.A&&arcMate(s.x0,s.y0)) arcTap(s.x0,s.y0,0); return; }
+      if(live&&e.type==='pointerup'&&s.far<10&&performance.now()-s.t0<220&&ARC.A&&thbTap(s.x0,s.y0)&&arcMate(s.x0,s.y0)) arcTap(s.x0,s.y0,0); return; }
     if(ARC.btn[id]) stkFlush(); _u(e); }; }
 { const _b=arcBind; arcBind=function(){ _b(); const el=$('#arc'); if(el&&'onpointerrawupdate' in window) el.addEventListener('pointerrawupdate',arcRaw,{passive:true}); }; }
 
@@ -23114,7 +23117,7 @@ ACT.xrDef=()=>{ XR.d=null; xrKeep(null); xrShow(); PHC.W=0; arcPanel('btns'); };
 ACT.xrOne=d=>{ XR.one=+d.v; arcPanel('btns'); };
 { const _d=arcDown; arcDown=function(e){ if(xrOn()){ const r=$('#arc').getBoundingClientRect(); THM.l=r.left; THM.tp=r.top; return xrDown(e); }
     /* beside the thumb that steers there is only the same hand */
-    const j=ARC.joy; if(j&&btOn()&&!e.isPrimary&&e.pointerId!==j.id&&e.pointerType==='touch'){ const x=e.clientX-THM.l, y=e.clientY-THM.tp; if(Math.hypot(x-THM.x,y-THM.y)<XR.by&&!ctlNear(x,y,BTK.near)&&!(e.target.closest&&e.target.closest('[data-a],.arcPanel'))){ e.preventDefault(); return; } } _d(e); };
+    const j=ARC.joy; if(j&&btOn()&&!tchFirst(e)&&e.pointerId!==j.id&&e.pointerType==='touch'){ const x=e.clientX-THM.l, y=e.clientY-THM.tp; if(Math.hypot(x-THM.x,y-THM.y)<XR.by&&!ctlNear(x,y,BTK.near)&&!(e.target.closest&&e.target.closest('[data-a],.arcPanel'))){ e.preventDefault(); return; } } _d(e); };
   const _m=arcMoveP; arcMoveP=function(e){ if(XR.d) return xrMove(e); _m(e); };
   const _u=arcUpP; arcUpP=function(e){ if(XR.d) return xrUp(e);
     /* upright the stick's half reaches up to the buttons: a short tap there was no wish to run */
@@ -24798,6 +24801,20 @@ ACT.xnT=d=>{ S.xnT=+d.c; render(); }; ACT.xnE=d=>{ S.xnE=+d.c; render(); };
   const _l=vLeagues; vLeagues=function(){ const h=_l(), c=S.wlc||confU(); if(S.wlo!=null&&CTY[S.wlo]) return h; const cf=XN_PAIR[c], i=h.indexOf('<div class="card"><div class="hd"><h2 class="h">Leagues</h2>'); if(i<0) return h;
     const b=`<div class="card"><div class="hd"><h2 class="h">Cups between champions</h2></div>${cf?row(32,String(cf),XN_CC[cf],'eu32'):''}${row(33,'',XN_WORLD,'eu33')}</div>`; return isPh()?h+b:h.slice(0,i)+b+h.slice(i); };   /* on a phone the cups stand below the leagues, see 535 */
   const _c=vCountry; vCountry=function(i){ const h=_c(i), k=CTY[i].k, a=XN_LC[k], b=!XN_NOSC.has(k); if(!a&&!b) return h; const m=h.indexOf('<div class="card"><table'); if(m<0) return h; return h.slice(0,m)+`<div class="card">${b?row(31,k,xnSup(k),'sc:'+k):''}${a?row(30,k,a,'lc:'+k):''}</div>`+h.slice(m); }; }
+/* =====================================================================================
+   Two thumbs on a phone, most of all sideways.
+   - a stick whose release never arrived: the thumb that lands next in the stick's half gets the stick, not a pass into the grass.
+   - setting the stick thumb down for a moment is not a pass. Sideways that half of the glass is full of team-mates. A tap on one still passes to him when it is away from where the
+     stick was last held and the thumb had been off it for a while.
+   ===================================================================================== */
+const THB={near:120,rest:900,x:0,y:0,t:-1e9,W:0,id:-1,dx:0,dy:0,ok:false};
+document.addEventListener('pointerdown',e=>{ if(e.pointerType!=='touch') return; const h=THB, t=e.target; h.id=e.pointerId; h.dx=e.clientX; h.dy=e.clientY; h.ok=!!(t.closest&&t.closest('#arc')&&!t.closest('[data-a],.arcPanel')); },{capture:true,passive:true});
+{ const _c=tgCheck; tgCheck=function(n,end){ const j=ARC.joy; _c(n,end); const A=ARC.A, h=THB, id=TG.n; if(n!==1||end||!j||ARC.joy||!A||!isPh()||ARC.watch||ARC.paused||h.id!==id||!h.ok||ARC.btn[id]||psOn(A)&&psMine(A)) return;
+    /* the palm rule of 564 may have swallowed it, so the place comes from the touch itself */
+    const x=h.dx-THM.l, y=h.dy-THM.tp; if(y<58||!stkZone(x,THM.w,THM.h)) return; delete ARC.g[id]; if(ARC.press&&ARC.press.id===id) ARC.press=null; stkStart(id,x,y,performance.now()); joyDraw(x,y,0,0); }; }
+{ const _e=stkEnd; stkEnd=function(){ if(ARC.joy&&THM.far>=10){ THB.x=THM.x; THB.y=THM.y; THB.t=performance.now(); THB.W=THM.w; } _e(); }; }
+/* asked only for a short tap in the stick's half */
+const thbTap=(x,y)=>{ const h=THB, W=ARC.W, H=ARC.H; if(!isPh()) return true; if(performance.now()-h.t<h.rest) return false; const L=hudP('hLeft'), sf=CTL.sf, on=h.W===W, X=on?h.x:L?W-sf.r-86:sf.l+86, Y=on?h.y:H-sf.b-84; return Math.hypot(x-X,y-Y)>h.near; };
 /* Round five, joined. One player carries more than 128 fields by now; added one by one that makes the browser keep him in a slow form.
    A copy made in one go is stored flat and quick again. This must stay the outermost arEnt: add new fields in files before this one, best behind one object. */
 { const _e=arEnt; arEnt=function(A,t,x,f){ const e=_e(A,t,x,f), q={...e}, L=A.ents, i=L.lastIndexOf(e); if(i>=0) L[i]=q; return q; }; }
@@ -24839,7 +24856,7 @@ const JN={sp:1, d:[34,50], p1:1, bh:1, u:1, tm:1, bk:.75};   // bk: how often a 
    }
 /* Added by tools/homescreen.py to the Home Screen version, just before 990_boot.js. Nothing here is in the artifact.
    The helper sw.js keeps every file of the game on the phone; this part says when that is done, brings careers in from one file and hands them back as files. */
-const OFF={build:'5d564d7345',files:["./", "three.min.js", "archivo-ext.woff2", "archivo.woff2", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "assets/body.json", "assets/cloth.webp", "assets/crowd.webp", "assets/lod.json", "assets/motion.json", "assets/new.webp", "assets/shirt.webp", "assets/skin.webp"],st:'',n:0,here:false,ask:null,nw:0,got:null};
+const OFF={build:'b74cf89b2c',files:["./", "three.min.js", "archivo-ext.woff2", "archivo.woff2", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "assets/body.json", "assets/cloth.webp", "assets/crowd.webp", "assets/lod.json", "assets/motion.json", "assets/new.webp", "assets/shirt.webp", "assets/skin.webp"],st:'',n:0,here:false,ask:null,nw:0,got:null};
 cloudStart=async function(){};
 
 /* ---------- careers are kept twice: in localStorage (5 MB, gone from it when full) and in the phone's database (much more room). The one played last is read back ---------- */
